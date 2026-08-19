@@ -1,0 +1,252 @@
+{% extends 'base.html' %}
+
+{% block title %}New Billing - HappyThreads{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+    <!-- Left: Cart & Product Selection -->
+    <div class="col-lg-8">
+        <div class="card p-4 border-0 shadow-sm mb-4">
+            <h4 class="fw-bold mb-4">New Invoice</h4>
+            
+            <div class="row g-3 mb-4 p-3 bg-light rounded-4">
+                <div class="col-md-7">
+                    <label class="form-label text-muted small fw-bold">Select Product</label>
+                    <select id="product_select" class="form-select border-0 shadow-sm py-2">
+                        <option value="">-- Choose Product --</option>
+                        {% for p in products %}
+                            <option value="{{ p.id }}">{{ p.name }} ({{ p.size }} - {{ p.color }}) - Qty: {{ p.quantity }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label text-muted small fw-bold">Quantity</label>
+                    <input type="number" id="qty_input" class="form-control border-0 shadow-sm py-2" value="1" min="1">
+                </div>
+                <div class="col-md-2 d-flex align-items-end">
+                    <button type="button" id="add_to_cart" class="btn btn-dark w-100 rounded-pill py-2">Add</button>
+                </div>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table align-middle" id="cart_table">
+                    <thead class="text-muted small">
+                        <tr>
+                            <th>PRODUCT</th>
+                            <th>PRICE</th>
+                            <th class="text-center">QTY</th>
+                            <th class="text-end">TOTAL</th>
+                            <th class="text-end"></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <!-- Items populated by JS -->
+                    </tbody>
+                </table>
+            </div>
+            
+            <div id="empty_cart_msg" class="text-center py-5 text-muted small">Your cart is empty. Start adding products!</div>
+        </div>
+    </div>
+
+    <!-- Right: Customer & Summary -->
+    <div class="col-lg-4">
+        <div class="card p-4 border-0 shadow-sm mb-4">
+            <h5 class="fw-bold mb-4">Customer Details</h5>
+            <div class="mb-3">
+                <label class="form-label small text-muted fw-bold">Phone Number</label>
+                <input type="text" id="cust_phone" class="form-control" placeholder="Lookup/Entry phone..." required>
+            </div>
+            <div class="mb-3">
+                <label class="form-label small text-muted fw-bold">Full Name</label>
+                <input type="text" id="cust_name" class="form-control" placeholder="Customer name" required>
+            </div>
+            <div class="mb-0">
+                <label class="form-label small text-muted fw-bold">Address (Optional)</label>
+                <textarea id="cust_address" class="form-control" rows="2" placeholder="Delivery address"></textarea>
+            </div>
+        </div>
+
+        <div class="card p-4 border-0 shadow-sm">
+            <h5 class="fw-bold mb-4">Summary</h5>
+            <div class="d-flex justify-content-between mb-2">
+                <span class="text-muted small">Subtotal</span>
+                <span class="fw-bold">₹<span id="subtotal_val">0.00</span></span>
+            </div>
+            <div class="d-flex justify-content-between mb-3 pb-3 border-bottom">
+                <span class="text-muted small">Discount (₹)</span>
+                <input type="number" id="discount_input" class="form-control form-control-sm text-end w-25" value="0">
+            </div>
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <span class="fw-bold">Grand Total</span>
+                <span class="fs-4 fw-black text-success">₹<span id="total_val">0.00</span></span>
+            </div>
+            
+            <div class="mb-4">
+                <label class="form-label small text-muted fw-bold">Payment Method</label>
+                <div class="d-flex gap-2">
+                    <input type="radio" name="pay_method" id="pay_cash" value="Cash" checked class="btn-check">
+                    <label class="btn btn-outline-secondary btn-sm flex-fill rounded-pill" for="pay_cash">Cash</label>
+                    <input type="radio" name="pay_method" id="pay_upi" value="UPI" class="btn-check">
+                    <label class="btn btn-outline-secondary btn-sm flex-fill rounded-pill" for="pay_upi">UPI</label>
+                    <input type="radio" name="pay_method" id="pay_card" value="Card" class="btn-check">
+                    <label class="btn btn-outline-secondary btn-sm flex-fill rounded-pill" for="pay_card">Card</label>
+                </div>
+            </div>
+
+            <button type="button" id="save_bill_btn" class="btn btn-success w-100 py-3 fw-bold rounded-pill shadow">
+                GENERATE INVOICE <i class="fas fa-check-circle ms-2"></i>
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Success Modal -->
+<div class="modal fade" id="successModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg rounded-4 p-4 text-center">
+            <div class="text-success fs-1 mb-3"><i class="fas fa-check-circle"></i></div>
+            <h3 class="fw-bold mb-2">Bill Generated!</h3>
+            <p class="text-muted small mb-4">Bill Number: <strong id="final_bill_no"></strong></p>
+            <div class="d-grid gap-2">
+                <button type="button" id="print_btn" class="btn btn-dark rounded-pill py-2">
+                    <i class="fas fa-print me-2"></i> Print Invoice
+                </button>
+                <a href="{% url 'billing_create' %}" class="btn btn-light rounded-pill py-2">New Billing</a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let cart = [];
+
+// Customer Lookup
+document.getElementById('cust_phone').addEventListener('blur', async function() {
+    const phone = this.value;
+    if (phone.length >= 10) {
+        const resp = await fetch(`/billing/api/get-customer/${phone}/`);
+        const data = await resp.json();
+        if (data.success) {
+            document.getElementById('cust_name').value = data.name;
+            document.getElementById('cust_address').value = data.address || '';
+        }
+    }
+});
+
+// Add to Cart Logic
+document.getElementById('add_to_cart').addEventListener('click', async function() {
+    const productId = document.getElementById('product_select').value;
+    const qty = parseInt(document.getElementById('qty_input').value);
+    
+    if (!productId) return alert('Select a product.');
+    
+    const resp = await fetch(`/billing/api/get-product/${productId}/`);
+    const p = await resp.json();
+    
+    if (qty > p.stock) return alert('Out of stock! Only ' + p.stock + ' left.');
+
+    const existing = cart.find(item => item.id === p.id);
+    if (existing) {
+        existing.quantity += qty;
+        existing.total = existing.quantity * existing.price;
+    } else {
+        cart.push({
+            id: p.id,
+            name: p.name,
+            size: p.size,
+            color: p.color,
+            price: p.price,
+            quantity: qty,
+            total: p.price * qty
+        });
+    }
+    updateUI();
+});
+
+function updateUI() {
+    const tbody = document.querySelector('#cart_table tbody');
+    tbody.innerHTML = '';
+    let subtotal = 0;
+    
+    cart.forEach((item, index) => {
+        subtotal += item.total;
+        tbody.innerHTML += `
+            <tr>
+                <td>
+                    <div class="fw-bold small">${item.name}</div>
+                    <div class="text-muted extra-small">${item.size} | ${item.color}</div>
+                </td>
+                <td class="small">₹${item.price}</td>
+                <td class="text-center font-monospace">${item.quantity}</td>
+                <td class="text-end fw-bold small">₹${item.total.toFixed(2)}</td>
+                <td class="text-end">
+                    <button class="btn btn-sm text-danger" onclick="removeItem(${index})"><i class="fas fa-times"></i></button>
+                </td>
+            </tr>
+        `;
+    });
+
+    document.getElementById('empty_cart_msg').style.display = cart.length ? 'none' : 'block';
+    
+    const discount = parseFloat(document.getElementById('discount_input').value) || 0;
+    document.getElementById('subtotal_val').innerText = subtotal.toFixed(2);
+    document.getElementById('total_val').innerText = (subtotal - discount).toFixed(2);
+}
+
+function removeItem(index) {
+    cart.splice(index, 1);
+    updateUI();
+}
+
+document.getElementById('discount_input').addEventListener('input', updateUI);
+
+// Save Bill
+document.getElementById('save_bill_btn').addEventListener('click', async function() {
+    if (cart.length === 0) return alert('Cart is empty.');
+    
+    const payload = {
+        customer_phone: document.getElementById('cust_phone').value,
+        customer_name: document.getElementById('cust_name').value,
+        customer_address: document.getElementById('cust_address').value,
+        subtotal: parseFloat(document.getElementById('subtotal_val').innerText),
+        discount: parseFloat(document.getElementById('discount_input').value) || 0,
+        grand_total: parseFloat(document.getElementById('total_val').innerText),
+        payment_method: document.querySelector('input[name="pay_method"]:checked').value,
+        items: cart
+    };
+    
+    if (!payload.customer_phone || !payload.customer_name) return alert('Customer info missing.');
+
+    const btn = this;
+    btn.disabled = true;
+    btn.innerText = 'Processing...';
+
+    const resp = await fetch('/billing/api/save-bill/', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': '{{ csrf_token }}'
+        },
+        body: JSON.stringify(payload)
+    });
+    
+    const result = await resp.json();
+    if (result.success) {
+        document.getElementById('final_bill_no').innerText = result.bill_number;
+        const myModal = new bootstrap.Modal(document.getElementById('successModal'));
+        myModal.show();
+        document.getElementById('print_btn').onclick = () => window.open(`/billing/pdf/${result.bill_id}/`, '_blank');
+    } else {
+        alert('Error: ' + (result.message || 'Failed to save bill.'));
+        btn.disabled = false;
+        btn.innerText = 'GENERATE INVOICE';
+    }
+});
+</script>
+<style>
+    .extra-small { font-size: 0.7rem; }
+</style>
+{% endblock %}

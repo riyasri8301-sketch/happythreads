@@ -1,0 +1,196 @@
+{% extends 'base.html' %}
+
+{% block title %}Dashboard - HappyThreads{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2 class="fw-bold">{% if user.role == 'admin' %}Admin Dashboard{% else %}Staff Dashboard{% endif %}</h2>
+    <div class="text-muted small">
+        <i class="fas fa-calendar-alt me-1"></i> Today is {{ today|date:"M d, Y" }}
+    </div>
+</div>
+
+<div class="row g-4 mb-4">
+    <div class="col-md-3">
+        <div class="card p-3 bg-white border-0 shadow-sm border-start border-4 border-success">
+            <div class="d-flex align-items-center">
+                <div class="rounded-circle bg-success bg-opacity-10 p-3 me-3">
+                    <i class="fas fa-boxes text-success fs-4"></i>
+                </div>
+                <div>
+                    <div class="text-muted small fw-bold text-uppercase">Total Products</div>
+                    <div class="fs-3 fw-bold">{{ total_products }}</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card p-3 bg-white border-0 shadow-sm border-start border-4 border-primary">
+            <div class="d-flex align-items-center">
+                <div class="rounded-circle bg-primary bg-opacity-10 p-3 me-3">
+                    <i class="fas fa-warehouse text-primary fs-4"></i>
+                </div>
+                <div>
+                    <div class="text-muted small fw-bold text-uppercase">Stock Units</div>
+                    <div class="fs-3 fw-bold">{{ total_stock }}</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% if user.role == 'admin' or user.is_superuser %}
+    <div class="col-md-3">
+        <div class="card p-3 bg-white border-0 shadow-sm border-start border-4 border-warning">
+            <div class="d-flex align-items-center">
+                <div class="rounded-circle bg-warning bg-opacity-10 p-3 me-3">
+                    <i class="fas fa-receipt text-warning fs-4"></i>
+                </div>
+                <div>
+                    <div class="text-muted small fw-bold text-uppercase">Bills Today</div>
+                    <div class="fs-3 fw-bold">{{ total_bills }}</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card p-3 bg-white border-0 shadow-sm border-start border-4 border-info">
+            <div class="d-flex align-items-center">
+                <div class="rounded-circle bg-info bg-opacity-10 p-3 me-3">
+                    <i class="fas fa-indian-rupee-sign text-info fs-4"></i>
+                </div>
+                <div>
+                    <div class="text-muted small fw-bold text-uppercase">Today's Sales</div>
+                    <div class="fs-3 fw-bold">₹{{ today_sales }}</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+{% if user.role == 'admin' or user.is_superuser %}
+<div class="row g-4 mb-4">
+    <div class="col-lg-8">
+        <div class="card p-4 h-100">
+            <h5 class="fw-bold mb-4">Sales Performance (Last 7 Days)</h5>
+            <canvas id="salesChart" height="200"></canvas>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="card p-4 h-100">
+            <h5 class="fw-bold mb-4">Low Stock Alerts</h5>
+            {% if low_stock_products %}
+                <div class="list-group list-group-flush">
+                {% for p in low_stock_products %}
+                    <div class="list-group-item d-flex justify-content-between align-items-center px-0 border-0 mb-2 p-2 rounded-3 bg-danger bg-opacity-10">
+                        <div>
+                            <div class="fw-bold small text-danger">{{ p.name }}</div>
+                            <div class="text-muted extra-small">{{ p.size }} | {{ p.color }}</div>
+                        </div>
+                        <span class="badge bg-danger rounded-pill">{{ p.quantity }} left</span>
+                    </div>
+                {% endfor %}
+                </div>
+            {% else %}
+                <div class="text-center py-5">
+                    <i class="fas fa-check-circle text-success fs-1 mb-2"></i>
+                    <p class="text-muted small">All stock levels are healthy.</p>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<div class="card p-4">
+    <h5 class="fw-bold mb-4">Recent Transactions</h5>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle">
+            <thead class="bg-light">
+                <tr>
+                    <th class="border-0 text-muted small py-3">BILL #</th>
+                    <th class="border-0 text-muted small py-3">CUSTOMER</th>
+                    <th class="border-0 text-muted small py-3">DATE</th>
+                    <th class="border-0 text-muted small py-3">TOTAL</th>
+                    <th class="border-0 text-muted small py-3">METHOD</th>
+                    <th class="border-0 text-muted small py-3 text-end">ACTION</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for b in recent_bills %}
+                <tr>
+                    <td class="fw-bold">{{ b.bill_number }}</td>
+                    <td>{{ b.customer.name|default:"Walking Customer" }}</td>
+                    <td>{{ b.created_at|date:"d M, H:i" }}</td>
+                    <td class="fw-bold text-success">₹{{ b.grand_total }}</td>
+                    <td><span class="badge bg-light text-dark border">{{ b.payment_method }}</span></td>
+                    <td class="text-end">
+                        <a href="#" class="btn btn-sm btn-outline-secondary rounded-pill"><i class="fas fa-print"></i></a>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="6" class="text-center py-5 text-muted italic small">No recent transactions found.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% else %}
+<div class="card p-4">
+    <h5 class="fw-bold mb-4">Low Stock Alerts</h5>
+    <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-3">
+    {% for p in low_stock_products %}
+        <div class="col">
+            <div class="list-group-item d-flex justify-content-between align-items-center p-3 rounded-4 bg-danger bg-opacity-10 border-0">
+                <div>
+                    <div class="fw-bold text-danger">{{ p.name }}</div>
+                    <div class="text-muted small">{{ p.size }} | {{ p.color }}</div>
+                </div>
+                <span class="badge bg-danger rounded-pill">{{ p.quantity }} left</span>
+            </div>
+        </div>
+    {% empty %}
+        <div class="col-12 text-center py-5">
+            <i class="fas fa-check-circle text-success fs-1 mb-2"></i>
+            <p class="text-muted">All stock levels are healthy.</p>
+        </div>
+    {% endfor %}
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    const ctx = document.getElementById('salesChart').getContext('2d');
+    new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: {{ chart_labels|safe }},
+            datasets: [{
+                label: 'Daily Sales (₹)',
+                data: {{ chart_data|safe }},
+                borderColor: '#198754',
+                backgroundColor: 'rgba(25, 135, 84, 0.1)',
+                fill: true,
+                tension: 0.4,
+                pointRadius: 6,
+                pointBackgroundColor: '#198754'
+            }]
+        },
+        options: {
+            plugins: {
+                legend: { display: false }
+            },
+            scales: {
+                y: { beginAtZero: true, grid: { display: false } },
+                x: { grid: { display: false } }
+            }
+        }
+    });
+</script>
+<style>
+    .extra-small { font-size: 0.75rem; }
+</style>
+{% endblock %}

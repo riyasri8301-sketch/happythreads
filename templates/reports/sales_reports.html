@@ -1,0 +1,113 @@
+{% extends 'base.html' %}
+
+{% block title %}Sales Reports - HappyThreads{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2 class="fw-bold">Business Performance</h2>
+        <p class="text-muted small">Analyze sales, expenses, and profitability.</p>
+    </div>
+</div>
+
+<div class="card p-4 border-0 shadow-sm mb-4">
+    <form method="GET" class="row g-3 align-items-end">
+        <div class="col-md-4">
+            <label class="form-label small text-muted fw-bold">From Date</label>
+            <input type="date" name="start_date" value="{{ start_date }}" class="form-control bg-light border-0">
+        </div>
+        <div class="col-md-4">
+            <label class="form-label small text-muted fw-bold">To Date</label>
+            <input type="date" name="end_date" value="{{ end_date }}" class="form-control bg-light border-0">
+        </div>
+        <div class="col-md-2">
+            <button type="submit" class="btn btn-dark w-100 rounded-pill">Generate</button>
+        </div>
+        <div class="col-md-2">
+            <a href="{% url 'sales_reports' %}" class="btn btn-light w-100 rounded-pill">Clear</a>
+        </div>
+    </form>
+</div>
+
+<div class="row g-4 mb-4">
+    <div class="col-md-3">
+        <div class="card p-3 bg-white border-0 shadow-sm text-center">
+            <div class="text-muted extra-small fw-bold text-uppercase">Gross Sales</div>
+            <div class="fs-3 fw-black text-success">₹{{ summary.total_sales|default:"0" }}</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card p-3 bg-white border-0 shadow-sm text-center">
+            <div class="text-muted extra-small fw-bold text-uppercase">Total Bills</div>
+            <div class="fs-3 fw-black text-dark">{{ summary.total_bills }}</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card p-3 bg-white border-0 shadow-sm text-center">
+            <div class="text-muted extra-small fw-bold text-uppercase">Total Expenses</div>
+            <div class="fs-3 fw-black text-danger">₹{{ total_expenses }}</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card p-3 bg-white border-0 shadow-sm text-center">
+            <div class="text-muted extra-small fw-bold text-uppercase">Net Profit</div>
+            <div class="fs-3 fw-black text-primary">₹{{ net_profit }}</div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4 mb-4">
+    <div class="col-lg-6">
+        <div class="card p-4 h-100">
+            <h5 class="fw-bold mb-4">Category Analysis</h5>
+            <div class="table-responsive">
+                <table class="table table-sm align-middle">
+                    <thead>
+                        <tr class="text-muted small">
+                            <th>CATEGORY</th>
+                            <th class="text-center">QTY SOLD</th>
+                            <th class="text-end">AMOUNT</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for c in category_sales %}
+                        <tr>
+                            <td class="fw-bold">{{ c.product__category }}</td>
+                            <td class="text-center">{{ c.total_qty }}</td>
+                            <td class="text-end fw-bold">₹{{ c.total_amt }}</td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="3" class="text-center py-4 text-muted small">No data for this period.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="card p-4 h-100">
+            <h5 class="fw-bold mb-4">Recent Invoices in Period</h5>
+            <div class="table-responsive">
+                <table class="table table-sm align-middle">
+                    <thead>
+                        <tr class="text-muted small">
+                            <th>BILL #</th>
+                            <th>CUSTOMER</th>
+                            <th class="text-end">TOTAL</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for b in bills %}
+                        <tr>
+                            <td class="small font-monospace fw-bold">{{ b.bill_number }}</td>
+                            <td class="small">{{ b.customer.name }}</td>
+                            <td class="text-end small">₹{{ b.grand_total }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

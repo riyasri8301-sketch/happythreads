@@ -1,0 +1,93 @@
+{% extends 'base.html' %}
+
+{% block title %}Stock Inventory - HappyThreads{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2 class="fw-bold">Stock Inventory</h2>
+        <p class="text-muted small">Monitor real-time stock levels and valuation.</p>
+    </div>
+    {% if user.role == 'admin' or user.is_superuser %}
+    <div class="bg-white p-3 rounded-4 shadow-sm text-end min-w-[200px]">
+        <div class="text-muted small fw-bold text-uppercase">Total Stock Worth</div>
+        <div class="fs-4 fw-black text-primary">₹{{ total_worth|floatformat:2 }}</div>
+    </div>
+    {% endif %}
+</div>
+
+<div class="card border-0 shadow-sm overflow-hidden">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="bg-light">
+                <tr>
+                    <th class="px-4 py-3 text-muted small">PRODUCT</th>
+                    <th class="py-3 text-muted small">SPECIFICATION</th>
+                    <th class="py-3 text-muted small text-center">CURRENT STOCK</th>
+                    {% if user.role == 'admin' or user.is_superuser %}
+                    <th class="py-3 text-muted small">STOCK VALUE</th>
+                    {% endif %}
+                    <th class="py-3 text-muted small text-end px-4">MANAGE STOCK</th>
+                </tr>
+            </thead>
+            <tbody class="border-top-0">
+                {% for p in products %}
+                <tr class="{% if p.is_low_stock %}bg-danger bg-opacity-10{% endif %}">
+                    <td class="px-4">
+                        <div class="fw-bold">{{ p.name }}</div>
+                        <div class="text-muted extra-small">{{ p.category }}</div>
+                    </td>
+                    <td class="text-muted">{{ p.size }} / {{ p.color }}</td>
+                    <td class="text-center">
+                        <div class="d-inline-block px-3 py-1 rounded-pill {% if p.is_low_stock %}bg-danger text-white{% else %}bg-light text-dark{% endif %} fw-bold">
+                            {{ p.quantity }}
+                        </div>
+                    </td>
+                    {% if user.role == 'admin' or user.is_superuser %}
+                    <td class="fw-bold">₹{{ p.total_value|floatformat:2 }}</td>
+                    {% endif %}
+                    <td class="text-end px-4">
+                        {% if user.role == 'admin' or user.is_superuser %}
+                        <button class="btn btn-sm btn-outline-success rounded-pill px-3" data-bs-toggle="modal" data-bs-target="#restockModal{{ p.id }}">
+                            <i class="fas fa-plus me-1"></i> Add Stock
+                        </button>
+                        {% else %}
+                        <span class="text-muted small">View Only</span>
+                        {% endif %}
+                    </td>
+                </tr>
+
+                <!-- Restock Modal -->
+                <div class="modal fade" id="restockModal{{ p.id }}" tabindex="-1" aria-hidden="true">
+                    <div class="modal-dialog modal-sm modal-dialog-centered">
+                        <div class="modal-content border-0 shadow-lg rounded-4">
+                            <div class="modal-header border-0 pb-0">
+                                <h5 class="fw-bold">Update Stock</h5>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                            </div>
+                            <form action="{% url 'add_stock' p.id %}" method="POST">
+                                {% csrf_token %}
+                                <div class="modal-body">
+                                    <p class="text-muted small mb-4">Adding stock for <strong>{{ p.name }}</strong> ({{ p.size }})</p>
+                                    <div class="mb-3">
+                                        <label class="form-label small fw-bold text-muted">Quantity to Add</label>
+                                        <input type="number" name="quantity_change" class="form-control" value="10" required>
+                                    </div>
+                                </div>
+                                <div class="modal-footer border-0 pt-0">
+                                    <button type="submit" class="btn btn-success w-100 rounded-3 py-2 fw-bold">Confirm Update</button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+                {% empty %}
+                <tr>
+                    <td colspan="5" class="text-center py-5 text-muted">Inventory is currently empty.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
